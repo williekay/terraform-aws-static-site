@@ -78,19 +78,19 @@ about) and validates again. Real output from my run:
 ```
 Validating terraform/ (no AWS account, no Terraform binary needed)
   files parsed:        4
-  blocks extracted:    23 (10 resources)
-  checks passed:       35/35
+  blocks extracted:    25 (12 resources)
+  checks passed:       43/43
   validation time:     3.6 ms
 
 Now the regression I actually worry about: someone makes the
 bucket public to debug a 403 and forgets to revert it.
-  checks passed:       34/35
+  checks passed:       42/43
   caught: public access block 'site' sets block_public_policy = true
 
 Result: shipped config passes, public-bucket regression is caught.
 ```
 
-13 tests cover block extraction (braces inside strings, nested blocks,
+32 tests cover the original validator areas plus policy rules, scored runs, comparison, SARIF export, inventory, API, storage and config. Original coverage: block extraction (braces inside strings, nested blocks,
 comments, unbalanced input) and each regression class: public policy flag,
 HTTP allowed, old TLS floor, versioning off, public ACL, missing resource.
 
@@ -101,7 +101,57 @@ HTTP allowed, old TLS floor, versioning off, public ACL, missing resource.
   not an HCL parser. It will not catch a syntactically invalid expression,
   a bad variable reference, or semantic errors Terraform itself would catch.
   It exists to pin the security defaults, not to replace `terraform validate`.
-- No WAF, no Route 53 records, no ACM certificate creation. DNS and the
+- Security headers (HSTS, frame denial, nosniff, referrer policy) and
+  BucketOwnerEnforced ownership are now in the stack and pinned by the
+  validator. Still no WAF, no Route 53 records, no ACM certificate creation. DNS and the
   certificate are inputs, because they usually live in a different stack.
 - One origin, one behavior. Sites needing path-based routing to an API
   need a second origin and ordered cache behaviors.
+
+## Service layer, API and history (deepened 2026-12-29)
+
+I deepened this from a core-plus-CLI project into a layered service,
+without changing the core behaviour above:
+
+```mermaid
+flowchart TD
+    CLI[CLI] --> SVC[service.py]
+    API[api.py HTTP JSON] --> SVC
+    SVC --> CORE[core engine]
+    SVC --> DB[(SQLite history)]
+```
+
+Quickstart:
+
+```bash
+make test                                   # 32 tests
+PYTHONPATH=src python3 -m terraform_aws_static_site serve --port 8004
+curl -s localhost:8004/health
+docker compose up --build                   # non-root, healthchecked
+```
+
+Endpoints: `GET /health`, `GET /metrics`, `POST /validate`, `POST /validate/text`, `GET /inventory?kind=&q=`, `GET /history?status=`, and more
+in [docs/api.md](docs/api.md). Architecture notes:
+[docs/architecture.md](docs/architecture.md). Config is env/JSON
+(`TFSTATIC_*`, see `.env.example`); logs are structured JSON;
+errors are typed with stable codes.
+
+Real output from my re-run:
+
+```text
+43 / 43 checks, score 100, findings []
+synthetic bad input: ok=False, score 0, findings ['force-destroy', 'no-lifecycle']
+```
+
+Measured: Re-ran 2026-12-29: shipped Terraform passes 43/43 checks, score 100, zero policy findings; flipping `block_public_policy` to false in the demo is caught (42/43). I still have not deployed this to AWS or run `terraform plan` against a real account, and I am not claiming otherwise.
+
+Design decisions and tradeoffs: The score combines core checks with policy findings, because a stack that passes every structural check while containing a hardcoded key is not a 100. Absence rules (no lifecycle, no access logs) judge the whole stack, not single files, after per-file scanning produced false positives on outputs.tf. SARIF export exists so findings can land in code-scanning UIs instead of dying in a terminal.
+
+Honest limitations: Not deployed/`terraform plan`-verified; validator is not an HCL parser; no WAF, Route 53 or ACM creation; one origin/behavior; policy rules are regex-based and can miss obfuscated values.
+
+Roadmap:
+
+- `terraform validate` in CI with a pinned provider cache
+- WAF managed rules as an optional module
+- Multi-origin behaviors for API paths
+- Checkov/tfsec comparison harness to measure rule coverage

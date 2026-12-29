@@ -23,6 +23,8 @@ REQUIRED_RESOURCES = {
     "aws_cloudfront_origin_access_control",
     "aws_s3_bucket_policy",
     "aws_cloudfront_distribution",
+    "aws_s3_bucket_ownership_controls",
+    "aws_cloudfront_response_headers_policy",
 }
 
 PUBLIC_ACCESS_FLAGS = (
@@ -203,6 +205,36 @@ def validate(blocks: list[Block]) -> Report:
     report.check(
         _attr(dist_body, "compress") == "true",
         "distribution compresses responses",
+    )
+    report.check(
+        "response_headers_policy_id" in dist_body,
+        "distribution attaches a response headers policy",
+    )
+
+    ownership = by_type.get("aws_s3_bucket_ownership_controls", [])
+    report.check(
+        bool(ownership) and 'object_ownership = "BucketOwnerEnforced"' in ownership[0].body,
+        "bucket ownership is BucketOwnerEnforced (ACLs disabled)",
+    )
+
+    headers = by_type.get("aws_cloudfront_response_headers_policy", [])
+    headers_body = headers[0].body if headers else ""
+    report.check(
+        "strict_transport_security" in headers_body
+        and "access_control_max_age_sec = 31536000" in headers_body,
+        "HSTS header is set for one year",
+    )
+    report.check(
+        'frame_option = "DENY"' in headers_body,
+        "framing is denied (clickjacking protection)",
+    )
+    report.check(
+        "content_type_options" in headers_body,
+        "X-Content-Type-Options nosniff is set",
+    )
+    report.check(
+        'referrer_policy = "strict-origin-when-cross-origin"' in headers_body,
+        "referrer policy is strict-origin-when-cross-origin",
     )
 
     report.check(
