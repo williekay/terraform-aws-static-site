@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "terraform-aws-static-site"
+version = "0.1.0"
+description = "Terraform for a private S3 and CloudFront static site, with a Python validator for the secure defaults"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "William Kwaw Nrenzah" }]
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is gitignored in
+# real projects; keep account-specific values out of version control.
+project_name = "static-site"
+aws_region   = "ca-central-1"
+bucket_name  = "replace-with-a-globally-unique-name"
+
+# Optional custom domain. The ACM certificate must be in us-east-1 for
+# CloudFront, regardless of the bucket region.
+# domain_name         = "www.example.com"
+# acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/replace-me"
