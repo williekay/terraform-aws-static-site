@@ -130,6 +130,8 @@ curl -s localhost:8004/health
 docker compose up --build                   # non-root, healthchecked
 ```
 
+Docker build and run verified Dec 29, 2026: image `williekay/terraform-aws-static-site:local` built from this Dockerfile and the container health endpoint returned 200.
+
 Endpoints: `GET /health`, `GET /metrics`, `POST /validate`, `POST /validate/text`, `GET /inventory?kind=&q=`, `GET /history?status=`, and more
 in [docs/api.md](docs/api.md). Architecture notes:
 [docs/architecture.md](docs/architecture.md). Config is env/JSON

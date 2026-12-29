@@ -6,6 +6,7 @@ COPY pyproject.toml README.md ./
 COPY src ./src
 COPY terraform ./terraform
 RUN useradd --create-home app && mkdir -p /app/data && chown -R app /app
+RUN chmod -R a+rX /app
 USER app
 EXPOSE 8004
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
